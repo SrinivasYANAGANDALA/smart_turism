@@ -67,6 +67,24 @@
             50% { transform: scale(1.05); }
         }
 
+        .ai-assistant-button {
+            position: fixed; bottom: 25px; right: 115px; z-index: 1000;
+            width: 80px; height: 80px; border-radius: 50%;
+            font-size: 11px; font-weight: bold;
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            border: none; color: white; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+            text-decoration: none;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        .ai-assistant-button:hover {
+            transform: scale(1.08);
+            box-shadow: 0 6px 20px rgba(39, 174, 96, 0.55);
+            color: white;
+        }
+
         /* Flash messages */
         .alert {
             border-radius: 10px;
@@ -216,6 +234,11 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" href="{{ url_for('dashboard.ai_assistant') }}">
+                        <i class="fas fa-robot me-2"></i>AI Assistant
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" href="{{ url_for('dashboard.create_trip') }}">
                         <i class="fas fa-plus me-2"></i>Create/Edit Trip
                     </a>
@@ -292,6 +315,10 @@
     
     <!-- Floating Panic Button (Only for Tourists) -->
     {% if current_user.is_authenticated and current_user.role == 'tourist' %}
+        <a href="{{ url_for('dashboard.ai_assistant') }}" class="ai-assistant-button" title="AI Travel Assistant">
+            <i class="fas fa-robot d-block" style="font-size:22px;"></i>
+            <small class="d-block mt-1">AI Help</small>
+        </a>
         <button class="btn btn-danger panic-button" onclick="triggerPanic()" title="Emergency SOS">
             <i class="fas fa-exclamation-triangle d-block"></i>
             <small class="d-block mt-1">SOS</small>

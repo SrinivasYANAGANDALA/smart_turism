@@ -777,3 +777,55 @@ def delete_trip(trip_id):
         flash("Failed to delete trip.", "danger")
 
     return redirect(url_for('dashboard.show_dashboard'))
+
+
+# ─────────────────────────────────────────────────────────────────
+#  AI ASSISTANT CHATBOT
+# ─────────────────────────────────────────────────────────────────
+
+@dash_bp.route('/ai-assistant', methods=['GET'])
+@login_required
+def ai_assistant():
+    """Renders the AI assistant chat page."""
+    return render_template('ai_assistant.html')
+
+
+@dash_bp.route('/ai-assistant/chat', methods=['POST'])
+@login_required
+def ai_assistant_chat():
+    """Handles AJAX chat messages and returns AI responses."""
+    from flask import jsonify
+
+    data = request.get_json(silent=True) or {}
+    user_message = (data.get('message') or '').strip()
+
+    if not user_message:
+        return jsonify({'reply': "Please type something so I can help you! 😊"}), 400
+
+    system_context = (
+        "You are TravelBuddy AI, a friendly and enthusiastic travel assistant. "
+        "You help tourists plan amazing trips, suggest destinations, advise on safety, "
+        "recommend packing essentials, estimate budgets, and share local tips. "
+        "Always respond in a warm, conversational, and humanized manner — like a knowledgeable "
+        "friend who loves to travel. Use emojis occasionally to keep it fun and engaging. "
+        "Keep responses concise (2–4 sentences unless more detail is needed) and always "
+        "end with a helpful follow-up question or offer to assist further."
+    )
+
+    prompt = f"{system_context}\n\nTourist: {user_message}\nTravelBuddy AI:"
+
+    try:
+        reply = call_llm_api(prompt)
+        if not reply or 'AI unavailable' in reply or 'AI error' in reply:
+            reply = (
+                "Oops, my brain took a little nap there! 😅 "
+                "I'm having trouble connecting right now. "
+                "Please try again in a moment — I promise I'll be more helpful!"
+            )
+    except Exception:
+        reply = (
+            "Something went sideways on my end! 🙈 "
+            "Give me a second and try again — I'm eager to help you plan your adventure!"
+        )
+
+    return jsonify({'reply': reply})
