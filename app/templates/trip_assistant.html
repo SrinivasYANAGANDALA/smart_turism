@@ -1,0 +1,701 @@
+{% extends "base.html" %}
+{% block title %}Trip Assistant - TravelBuddy{% endblock %}
+
+{% block content %}
+<style>
+    .chatbot-container {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: calc(100vh - 100px);
+        padding: 20px 0;
+        display: flex;
+        align-items: stretch;
+    }
+
+    .chat-main {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+        overflow: hidden;
+    }
+
+    .chat-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 25px;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .chat-header h2 {
+        margin: 0;
+        font-weight: 700;
+        font-size: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .chat-header p {
+        margin: 8px 0 0 0;
+        opacity: 0.9;
+        font-size: 14px;
+    }
+
+    .chat-body {
+        flex: 1;
+        display: flex;
+        overflow: hidden;
+    }
+
+    .chat-sidebar {
+        width: 300px;
+        background: #f8f9fa;
+        border-right: 1px solid #e9ecef;
+        overflow-y: auto;
+        padding: 20px;
+    }
+
+    .chat-sidebar-section {
+        margin-bottom: 20px;
+    }
+
+    .sidebar-title {
+        font-weight: 600;
+        font-size: 13px;
+        text-transform: uppercase;
+        color: #667eea;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #667eea;
+    }
+
+    .form-control, .form-select {
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        margin-bottom: 10px;
+        transition: all 0.3s ease;
+    }
+
+    .form-control:focus, .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .form-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #495057;
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .chat-messages {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        padding: 20px;
+        overflow-y: auto;
+        background: #f8f9fc;
+    }
+
+    .message {
+        display: flex;
+        margin-bottom: 10px;
+        animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .message.user {
+        justify-content: flex-end;
+    }
+
+    .message-bubble {
+        max-width: 70%;
+        padding: 12px 16px;
+        border-radius: 15px;
+        word-wrap: break-word;
+        white-space: pre-wrap;
+        line-height: 1.5;
+        font-size: 14px;
+    }
+
+    .message.user .message-bubble {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant .message-bubble {
+        background: #e8eef7;
+        color: #333;
+        border-bottom-left-radius: 4px;
+    }
+
+    .message-time {
+        font-size: 11px;
+        color: #999;
+        margin-top: 4px;
+        margin-left: 10px;
+    }
+
+    .message.user .message-time {
+        margin-left: auto;
+        margin-right: 10px;
+    }
+
+    .loading-dots {
+        display: flex;
+        gap: 4px;
+    }
+
+    .loading-dots span {
+        width: 8px;
+        height: 8px;
+        background: #667eea;
+        border-radius: 50%;
+        animation: blink 1.4s infinite;
+    }
+
+    .loading-dots span:nth-child(2) {
+        animation-delay: 0.2s;
+    }
+
+    .loading-dots span:nth-child(3) {
+        animation-delay: 0.4s;
+    }
+
+    @keyframes blink {
+        0%, 60%, 100% {
+            opacity: 0.3;
+        }
+        30% {
+            opacity: 1;
+        }
+    }
+
+    .chat-input-area {
+        padding: 20px;
+        background: white;
+        border-top: 2px solid #e9ecef;
+    }
+
+    .input-group-wrapper {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    #userMessage {
+        flex: 1;
+        border: 2px solid #e0e0e0;
+        border-radius: 25px;
+        padding: 12px 18px;
+        font-size: 14px;
+        resize: none;
+        transition: all 0.3s ease;
+    }
+
+    #userMessage:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        outline: none;
+    }
+
+    .btn-action {
+        border: none;
+        border-radius: 25px;
+        padding: 10px 20px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    #sendBtn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+
+    #sendBtn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    #sendBtn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    #saveToItineraryBtn {
+        background: #28a745;
+        color: white;
+    }
+
+    #saveToItineraryBtn:hover:not(:disabled) {
+        background: #20c997;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(32, 201, 151, 0.4);
+    }
+
+    #clearBtn {
+        background: #e9ecef;
+        color: #495057;
+    }
+
+    #clearBtn:hover {
+        background: #dee2e6;
+    }
+
+    .status-message {
+        font-size: 12px;
+        color: #667eea;
+        font-weight: 600;
+        margin-bottom: 10px;
+    }
+
+    .welcome-message {
+        text-align: center;
+        color: #999;
+        font-style: italic;
+        padding: 40px 20px;
+    }
+
+    .history-panel {
+        width: 280px;
+        background: #f8f9fa;
+        border-left: 1px solid #e9ecef;
+        padding: 20px;
+        overflow-y: auto;
+        display: none;
+    }
+
+    .history-panel.show {
+        display: block;
+    }
+
+    .history-title {
+        font-weight: 700;
+        font-size: 14px;
+        margin-bottom: 15px;
+        color: #333;
+    }
+
+    .history-item {
+        background: white;
+        padding: 12px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+        border-left: 3px solid #667eea;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .history-item:hover {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .history-time {
+        color: #999;
+        font-size: 11px;
+    }
+
+    .history-msg {
+        color: #555;
+        margin-top: 5px;
+        max-height: 50px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    @media (max-width: 1024px) {
+        .chat-sidebar {
+            width: 250px;
+        }
+        .message-bubble {
+            max-width: 85%;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .chat-body {
+            flex-direction: column;
+        }
+        .chat-sidebar {
+            width: 100%;
+            border-right: none;
+            border-bottom: 1px solid #e9ecef;
+            max-height: 200px;
+        }
+        .history-panel {
+            width: 100%;
+            border-left: none;
+            border-bottom: 1px solid #e9ecef;
+            max-height: 150px;
+        }
+        .message-bubble {
+            max-width: 90%;
+        }
+    }
+
+    .chat-scrollbar::-webkit-scrollbar,
+    .chat-sidebar::-webkit-scrollbar,
+    #historyBox::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .chat-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .chat-scrollbar::-webkit-scrollbar-thumb {
+        background: #ccc;
+        border-radius: 3px;
+    }
+
+    .chat-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #999;
+    }
+</style>
+
+<div class="chatbot-container">
+    <div class="container-fluid" style="max-width: 1400px; display: flex; gap: 0;">
+        <div style="flex: 1; display: flex; flex-direction: column;">
+            <div class="chat-main">
+                <!-- Header -->
+                <div class="chat-header">
+                    <h2><i class="fas fa-robot"></i> TravelBuddy Assistant</h2>
+                    <p>Your personal AI-powered trip planning companion</p>
+                </div>
+
+                <!-- Chat Body -->
+                <div class="chat-body">
+                    <!-- Sidebar with settings -->
+                    <div class="chat-sidebar">
+                        <div class="chat-sidebar-section">
+                            <div class="sidebar-title"><i class="fas fa-map-pin me-2"></i>Destination</div>
+                            <input id="destination" class="form-control" placeholder="e.g., Bali, Goa, Paris">
+                        </div>
+
+                        <div class="chat-sidebar-section">
+                            <div class="sidebar-title"><i class="fas fa-suitcase me-2"></i>Trip Details</div>
+                            <label class="form-label">Select Trip</label>
+                            <select id="tripId" class="form-select">
+                                <option value="">No trip selected</option>
+                                {% for trip in user_trips %}
+                                    <option value="{{ trip.id }}">{{ trip.title }}</option>
+                                {% endfor %}
+                            </select>
+
+                            <label class="form-label">Budget (INR)</label>
+                            <input id="budget" type="number" min="0" class="form-control" placeholder="50000">
+
+                            <label class="form-label">Days</label>
+                            <input id="durationDays" type="number" min="1" class="form-control" placeholder="4">
+                        </div>
+
+                        <div class="chat-sidebar-section">
+                            <div class="sidebar-title"><i class="fas fa-sliders-h me-2"></i>Preferences</div>
+                            <label class="form-label">Mindset</label>
+                            <select id="mindset" class="form-select">
+                                <option value="balanced">Balanced</option>
+                                <option value="quiet_reflective">Quiet & Reflective</option>
+                                <option value="adventure">Adventure</option>
+                                <option value="culture_first">Culture & History</option>
+                                <option value="nature_healing">Nature & Healing</option>
+                            </select>
+
+                            <label class="form-label">Crowds</label>
+                            <select id="crowdPreference" class="form-select">
+                                <option value="mixed">Mixed</option>
+                                <option value="quiet">Quiet Places</option>
+                                <option value="lively">Energetic</option>
+                            </select>
+
+                            <label class="form-label">Activity</label>
+                            <select id="activityLevel" class="form-select">
+                                <option value="medium">Medium</option>
+                                <option value="low">Relaxed</option>
+                                <option value="high">Energetic</option>
+                            </select>
+                        </div>
+
+                        <div class="chat-sidebar-section">
+                            <div class="sidebar-title"><i class="fas fa-language me-2"></i>Language</div>
+                            <select id="languageCode" class="form-select">
+                                <option value="en" {% if default_language == 'en' %}selected{% endif %}>English</option>
+                                <option value="hi" {% if default_language == 'hi' %}selected{% endif %}>हिन्दी</option>
+                                <option value="te" {% if default_language == 'te' %}selected{% endif %}>తెలుగు</option>
+                                <option value="ta" {% if default_language == 'ta' %}selected{% endif %}>தமிழ்</option>
+                            </select>
+                        </div>
+
+                        <div class="chat-sidebar-section">
+                            <div class="sidebar-title"><i class="fas fa-heart me-2"></i>More Details</div>
+                            <label class="form-label">Companion</label>
+                            <input id="travelCompanion" class="form-control" placeholder="Solo, family, friends">
+
+                            <label class="form-label">Interests</label>
+                            <textarea id="interests" class="form-control" rows="2" placeholder="Food, beaches, heritage" style="resize: none;"></textarea>
+
+                            <label class="form-label">Phobias</label>
+                            <textarea id="phobias" class="form-control" rows="2" placeholder="Heights, water, crowds" style="resize: none;"></textarea>
+
+                            <label class="form-label">Avoid</label>
+                            <textarea id="avoidItems" class="form-control" rows="2" placeholder="Night travel, spicy food" style="resize: none;"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Chat Messages -->
+                    <div class="chat-messages chat-scrollbar" id="chatMessages">
+                        <div class="welcome-message">
+                            <i class="fas fa-comments" style="font-size: 40px; color: #ccc; margin-bottom: 15px;"></i>
+                            <p><strong>Welcome to TravelBuddy Assistant!</strong></p>
+                            <p>Fill in your preferences and describe your dream trip to get started.</p>
+                        </div>
+                    </div>
+
+                    <!-- History Panel -->
+                    <div class="history-panel" id="historyPanel">
+                        <div class="history-title"><i class="fas fa-history me-2"></i>Recent Chats</div>
+                        <div id="historyBox">
+                            {% if recent_history %}
+                                {% for item in recent_history %}
+                                    <div class="history-item">
+                                        <div class="history-time">{{ item.created_at.strftime('%m/%d %H:%M') }} • {{ item.language_code|upper }}</div>
+                                        <div class="history-msg">{{ item.user_message[:100] }}{% if item.user_message|length > 100 %}...{% endif %}</div>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input Area -->
+                <div class="chat-input-area">
+                    <div class="status-message" id="statusText"></div>
+                    <textarea id="userMessage" class="form-control" rows="3" placeholder="Describe your perfect trip..."></textarea>
+                    <div class="input-group-wrapper mt-3">
+                        <button id="sendBtn" class="btn btn-action btn-primary">
+                            <i class="fas fa-paper-plane me-2"></i>Generate Plan
+                        </button>
+                        <button id="saveToItineraryBtn" class="btn btn-action btn-success">
+                            <i class="fas fa-calendar-plus me-2"></i>Save
+                        </button>
+                        <button id="clearBtn" class="btn btn-action">Clear</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const sendBtn = document.getElementById('sendBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const saveToItineraryBtn = document.getElementById('saveToItineraryBtn');
+    const statusText = document.getElementById('statusText');
+    const chatMessages = document.getElementById('chatMessages');
+    const historyBox = document.getElementById('historyBox');
+
+    let latestReply = '';
+
+    function profilePayload() {
+        return {
+            destination: document.getElementById('destination').value.trim(),
+            budget: document.getElementById('budget').value,
+            duration_days: document.getElementById('durationDays').value,
+            mindset: document.getElementById('mindset').value,
+            crowd_preference: document.getElementById('crowdPreference').value,
+            activity_level: document.getElementById('activityLevel').value,
+            travel_companion: document.getElementById('travelCompanion').value.trim(),
+            interests: document.getElementById('interests').value.trim(),
+            phobias: document.getElementById('phobias').value.trim(),
+            avoid_items: document.getElementById('avoidItems').value.trim(),
+            language_code: document.getElementById('languageCode').value
+        };
+    }
+
+    function removeWelcomeMessage() {
+        const welcome = chatMessages.querySelector('.welcome-message');
+        if (welcome) {
+            welcome.remove();
+        }
+    }
+
+    function addMessageBubble(text, isUser = false) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'message ' + (isUser ? 'user' : 'assistant');
+
+        const bubble = document.createElement('div');
+        bubble.className = 'message-bubble';
+        bubble.textContent = text;
+
+        msgDiv.appendChild(bubble);
+
+        const timeDiv = document.createElement('div');
+        timeDiv.className = 'message-time';
+        const now = new Date();
+        timeDiv.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        msgDiv.appendChild(timeDiv);
+
+        chatMessages.appendChild(msgDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendHistoryItem(data) {
+        const wrap = document.createElement('div');
+        wrap.className = 'history-item';
+
+        const meta = document.createElement('div');
+        meta.className = 'history-time';
+        const now = new Date();
+        meta.textContent = now.toLocaleString().split(',')[1].trim() + ' • ' + (data.language_code || 'en').toUpperCase();
+
+        const msg = document.createElement('div');
+        msg.className = 'history-msg';
+        msg.textContent = data.user_message.substring(0, 100) + (data.user_message.length > 100 ? '...' : '');
+
+        wrap.appendChild(meta);
+        wrap.appendChild(msg);
+        historyBox.prepend(wrap);
+    }
+
+    async function askAssistant() {
+        const message = document.getElementById('userMessage').value.trim();
+        if (!message) {
+            statusText.textContent = '⚠️ Please enter your request first.';
+            return;
+        }
+
+        removeWelcomeMessage();
+        addMessageBubble(message, true);
+
+        sendBtn.disabled = true;
+        statusText.textContent = '🤖 Thinking...';
+        
+        const loadingMsg = document.createElement('div');
+        loadingMsg.className = 'message assistant';
+        const loadingBubble = document.createElement('div');
+        loadingBubble.className = 'message-bubble';
+        loadingBubble.innerHTML = '<div class="loading-dots"><span></span><span></span><span></span></div>';
+        loadingMsg.appendChild(loadingBubble);
+        chatMessages.appendChild(loadingMsg);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        try {
+            const response = await fetch("{{ url_for('dashboard.trip_assistant_api') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message,
+                    profile: profilePayload(),
+                    trip_id: document.getElementById('tripId').value || null
+                })
+            });
+
+            const data = await response.json();
+            if (!response.ok || !data.ok) {
+                throw new Error(data.error || 'Failed to generate trip plan.');
+            }
+
+            loadingMsg.remove();
+            addMessageBubble(data.reply, false);
+            latestReply = data.reply;
+            
+            statusText.textContent = data.source === 'fallback'
+                ? '✓ Local planner response (AI service unavailable)'
+                : '✓ AI response generated';
+
+            appendHistoryItem({
+                user_message: message,
+                assistant_reply: data.reply,
+                language_code: document.getElementById('languageCode').value
+            });
+
+            document.getElementById('userMessage').value = '';
+        } catch (error) {
+            loadingMsg.remove();
+            addMessageBubble('Sorry! I encountered an error: ' + error.message, false);
+            statusText.textContent = '❌ ' + error.message;
+        } finally {
+            sendBtn.disabled = false;
+        }
+    }
+
+    sendBtn.addEventListener('click', askAssistant);
+    
+    document.getElementById('userMessage').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter' && e.ctrlKey) {
+            askAssistant();
+        }
+    });
+
+    saveToItineraryBtn.addEventListener('click', async function () {
+        const tripId = document.getElementById('tripId').value;
+        if (!tripId) {
+            statusText.textContent = '⚠️ Select a trip to import itinerary items.';
+            return;
+        }
+        if (!latestReply) {
+            statusText.textContent = '⚠️ Generate a plan first, then import it.';
+            return;
+        }
+
+        saveToItineraryBtn.disabled = true;
+        statusText.textContent = '💾 Saving plan to itinerary...';
+        try {
+            const response = await fetch("{{ url_for('dashboard.trip_assistant_save_itinerary') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    trip_id: tripId,
+                    assistant_reply: latestReply
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || !data.ok) {
+                throw new Error(data.error || 'Could not save itinerary items.');
+            }
+
+            statusText.textContent = '✓ Saved ' + data.created_count + ' items. Redirecting...';
+            setTimeout(() => {
+                window.location.href = data.redirect_url;
+            }, 1000);
+        } catch (error) {
+            statusText.textContent = '❌ ' + error.message;
+        } finally {
+            saveToItineraryBtn.disabled = false;
+        }
+    });
+
+    clearBtn.addEventListener('click', function () {
+        document.getElementById('userMessage').value = '';
+        statusText.textContent = '';
+    });
+})();
+</script>
+{% endblock %}
+
+

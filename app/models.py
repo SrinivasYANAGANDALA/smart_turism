@@ -100,6 +100,25 @@ class ItineraryItem(db.Model):
     def __repr__(self):
         return f'<ItineraryItem {self.description} on {self.date} for Trip {self.trip_id}>'
 
+
+class TripAssistantChat(db.Model):
+    """Stores trip assistant chat turns for each user."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    trip_id = db.Column(db.Integer, db.ForeignKey('trip.id'), nullable=True, index=True)
+    language_code = db.Column(db.String(10), nullable=False, default='en')
+    user_message = db.Column(db.Text, nullable=False)
+    assistant_reply = db.Column(db.Text, nullable=False)
+    profile_json = db.Column(db.Text, nullable=True)
+    source = db.Column(db.String(20), nullable=False, default='llm')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+    user = db.relationship('User', backref='trip_assistant_chats', lazy=True)
+    trip = db.relationship('Trip', backref='assistant_chats', lazy=True)
+
+    def __repr__(self):
+        return f'<TripAssistantChat {self.id} user={self.user_id}>'
+
 class TripNote(db.Model):
     """
     Model for storing notes associated with a specific trip.

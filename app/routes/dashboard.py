@@ -1,11 +1,13 @@
-from flask import Blueprint, render_template, flash, redirect, url_for, request, current_app
+from flask import Blueprint, render_template, flash, redirect, url_for, request, current_app, jsonify
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 import os
+import re
+import json
 from app.extensions import db
-from datetime import datetime
+from datetime import datetime, timedelta
 from app.utils import call_llm_api
-from app.models import Trip, ItineraryItem, TripNote, PackingItem,User, SOSAlert
+from app.models import Trip, ItineraryItem, TripNote, PackingItem,User, SOSAlert, TripAssistantChat
 from datetime import datetime
 from app.utils import call_llm_api, send_email  # ADD send_email
 
@@ -350,6 +352,364 @@ def budget_estimator():
 
     print(f"DEBUG: Final breakdown object sent to template: {breakdown}")
     return render_template('budget_estimator.html', total=total, breakdown=breakdown, ai_budget_summary=ai_budget_summary)
+
+
+def _safe_float(value, default=0.0):
+    """Convert input to float without raising exceptions."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _build_trip_assistant_prompt(user_name, message, profile):
+    """Build a focused planning prompt for the trip assistant."""
+    destination = profile.get('destination', 'not specified')
+    budget = _safe_float(profile.get('budget', 0), 0)
+    duration_days = int(_safe_float(profile.get('duration_days', 0), 0))
+    mindset = profile.get('mindset', 'balanced')
+    crowd_preference = profile.get('crowd_preference', 'mixed')
+    activity_level = profile.get('activity_level', 'medium')
+    travel_companion = profile.get('travel_companion', 'not specified')
+    interests = profile.get('interests', '')
+    phobias = profile.get('phobias', '')
+    avoid_items = profile.get('avoid_items', '')
+    language_code = profile.get('language_code', 'en')
+
+    language_map = {
+        'en': 'English',
+        'hi': 'Hindi',
+        'te': 'Telugu',
+        'ta': 'Tamil',
+        'kn': 'Kannada',
+        'ml': 'Malayalam',
+        'mr': 'Marathi'
+    }
+    response_language = language_map.get(language_code, 'English')
+
+    return (
+        "You are TravelBuddy Assistant, a warm, human travel planner who speaks naturally. "
+        "Never repeat the same starter line like 'Great idea. Here is a friendly starter plan'. "
+        "If the user is continuing the conversation, answer directly without reintroducing the basics. "
+        "Be specific, helpful, and conversational.\n\n"
+        f"Traveler name: {user_name}\n"
+        f"User request: {message}\n"
+        f"Destination: {destination or 'the selected trip destination'}\n"
+        f"Budget (INR): {budget}\n"
+        f"Available time (days): {duration_days}\n"
+        f"Mindset: {mindset}\n"
+        f"Crowd preference: {crowd_preference}\n"
+        f"Activity level: {activity_level}\n"
+        f"Travel companion: {travel_companion}\n"
+        f"Interests: {interests or 'not provided'}\n"
+        f"Phobias or anxieties: {phobias or 'not provided'}\n"
+        f"Things to avoid: {avoid_items or 'not provided'}\n\n"
+        "Requirements:\n"
+        "1) Give a direct day-wise itinerary immediately. Do not ask the user to provide the itinerary again.\n"
+        "2) Write in a friendly human tone with natural transitions, as if a helpful travel advisor is speaking.\n"
+        "3) Include specific place/activity suggestions when possible, based on the destination.\n"
+        "4) Adapt choices to mindset and energy style (quiet/active balance).\n"
+        "5) Respect phobias and avoid triggers with alternatives.\n"
+        "6) Include an estimated budget split (stay, food, transport, activities).\n"
+        "7) Keep the answer concise but useful, without generic filler or repeated intros.\n"
+        "8) End with one short follow-up question only if more detail is genuinely needed.\n"
+        f"7) Respond fully in {response_language}."
+    )
+
+
+def _fallback_trip_reply(message, profile):
+    """Return a deterministic planning response when LLM is unavailable."""
+    destination = profile.get('destination', 'your destination')
+    budget = _safe_float(profile.get('budget', 0), 0)
+    days = max(1, int(_safe_float(profile.get('duration_days', 0), 1)))
+    mindset = profile.get('mindset', 'balanced')
+    crowd_preference = profile.get('crowd_preference', 'mixed')
+    activity_level = profile.get('activity_level', 'medium')
+    phobias = profile.get('phobias', '').strip()
+    language_code = profile.get('language_code', 'en')
+    recent_context = profile.get('recent_context', '').strip()
+
+    stay = round(budget * 0.35, 2)
+    food = round(budget * 0.2, 2)
+    transport = round(budget * 0.2, 2)
+    activities = round(budget * 0.25, 2)
+
+    pace_line = {
+        'low': "Keep each day light with long breaks and calm locations.",
+        'high': "Plan active blocks in morning and evening with a mid-day recovery break."
+    }.get(activity_level, "Use a balanced pace with one major and one minor activity each day.")
+
+    crowd_line = {
+        'quiet': "Prioritize early-morning visits and less crowded neighborhoods.",
+        'lively': "Include local markets, events, and social food streets during peak hours."
+    }.get(crowd_preference, "Mix calm spots with popular attractions for flexibility.")
+
+    safety_line = (
+        f"Avoid activities linked to '{phobias}' and keep backup indoor options."
+        if phobias else
+        "Keep one indoor backup option daily in case weather or mood changes."
+    )
+
+    base_reply = (
+        f"Absolutely — here’s a simple, calm plan for {destination}.\n\n"
+        f"Trip profile: {days} day(s), budget around INR {budget:,.0f}.\n"
+        f"What you asked for: {message}\n\n"
+        f"Recent context: {recent_context or 'none'}\n\n"
+        "Day 1\n"
+        f"- Start gently with a scenic arrival window, an easy local meal, and one relaxing signature spot.\n"
+        "- Keep the evening light with a sunset view or a peaceful walk.\n\n"
+        f"Day {min(2, days)}\n"
+        f"- Mix one nature-based experience with a slow-paced local attraction.\n"
+        "- Leave room for rest so the trip feels refreshing, not rushed.\n\n"
+        f"Day {days}\n"
+        f"- Use the last day for a soft finish: coffee, browsing, or a quiet viewpoint before departure.\n\n"
+        "Budget split\n"
+        f"- Stay: INR {stay:,.0f}\n"
+        f"- Food: INR {food:,.0f}\n"
+        f"- Transport: INR {transport:,.0f}\n"
+        f"- Activities: INR {activities:,.0f}\n\n"
+        f"Mood fit: {pace_line} {crowd_line}\n"
+        f"Comfort note: {safety_line}\n"
+        "If you want, I can turn this into a more detailed hour-by-hour itinerary next."
+    )
+
+    if language_code == 'hi':
+        return (
+            f"Bahut accha. {destination} ke liye ek friendly starter plan yeh raha.\n\n"
+            f"Trip profile: {days} din, INR {budget:,.0f}, mindset '{mindset}', activity '{activity_level}'.\n"
+            "Din-anusar structure\n"
+            f"- Din 1: arrival, local orientation, ek signature experience.\n"
+            f"- Din 2 se Din {max(2, days - 1)}: har din ek core interest + ek relaxed add-on.\n"
+            f"- Din {days}: flexible half-day, shopping/reflection, easy departure.\n\n"
+            "Budget estimate\n"
+            f"- Stay: INR {stay:,.0f}\n"
+            f"- Food: INR {food:,.0f}\n"
+            f"- Transport: INR {transport:,.0f}\n"
+            f"- Activities: INR {activities:,.0f}\n\n"
+            f"Style guidance: {pace_line}\n"
+            f"Crowd strategy: {crowd_line}\n"
+            f"{safety_line}\n\n"
+            "Apna exact area aur food preference batayiye, main aur detailed day-wise itinerary dunga."
+        )
+
+    return base_reply
+
+
+def _date_from_trip_day(trip, day_number):
+    """Map Day N text into a concrete itinerary date based on trip start date."""
+    start_date_obj = datetime.strptime(trip.start_date, '%Y-%m-%d').date()
+    end_date_obj = datetime.strptime(trip.end_date, '%Y-%m-%d').date()
+    offset = max(0, day_number - 1)
+    candidate = start_date_obj + timedelta(days=offset)
+    if candidate > end_date_obj:
+        return end_date_obj
+    return candidate
+
+
+def _extract_itinerary_entries(assistant_reply, trip):
+    """Extract day-based itinerary entries from assistant response text."""
+    lines = [line.strip() for line in assistant_reply.splitlines() if line.strip()]
+    entries = []
+    rolling_day = 1
+
+    for line in lines:
+        match = re.match(r'^Day\s*(\d+)\s*[:\-]\s*(.+)$', line, flags=re.IGNORECASE)
+        if match:
+            day_number = int(match.group(1))
+            description = match.group(2).strip()
+            rolling_day = day_number
+        elif line.startswith('- '):
+            day_number = rolling_day
+            description = line[2:].strip()
+        else:
+            if len(line.split()) < 3:
+                continue
+            day_number = rolling_day
+            description = line
+
+        if not description:
+            continue
+
+        itinerary_date = _date_from_trip_day(trip, day_number)
+        entries.append({'date': itinerary_date, 'description': description})
+
+        if match:
+            rolling_day = day_number
+
+    # Keep unique descriptions to avoid duplicate import spam.
+    unique_entries = []
+    seen = set()
+    for entry in entries:
+        key = (entry['date'].isoformat(), entry['description'].lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        unique_entries.append(entry)
+
+    return unique_entries
+
+
+@dash_bp.route('/trip_assistant')
+@login_required
+def trip_assistant():
+    """Renders AI trip assistant chat page."""
+    user_trips = Trip.query.filter_by(user_id=current_user.id).order_by(Trip.start_date).all()
+    recent_history = (
+        TripAssistantChat.query
+        .filter_by(user_id=current_user.id)
+        .order_by(TripAssistantChat.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    recent_history.reverse()
+    return render_template(
+        'trip_assistant.html',
+        user_trips=user_trips,
+        default_language=current_user.preferred_language or 'en',
+        recent_history=recent_history
+    )
+
+
+@dash_bp.route('/api/trip_assistant', methods=['POST'])
+@login_required
+def trip_assistant_api():
+    """Accept user requirements and return an AI-assisted trip planning reply."""
+    data = request.get_json(silent=True) or {}
+    message = (data.get('message') or '').strip()
+    profile = data.get('profile') or {}
+    language_code = (profile.get('language_code') or current_user.preferred_language or 'en').strip().lower()
+    profile['language_code'] = language_code
+    trip_id = data.get('trip_id')
+
+    selected_trip = None
+    if trip_id:
+        selected_trip = Trip.query.get(trip_id)
+        if not selected_trip or selected_trip.user_id != current_user.id:
+            return jsonify({'ok': False, 'error': 'Invalid trip selected.'}), 400
+
+    recent_chats = (
+        TripAssistantChat.query
+        .filter_by(user_id=current_user.id)
+        .order_by(TripAssistantChat.created_at.desc())
+        .limit(3)
+        .all()
+    )
+    recent_context = []
+    for chat in reversed(recent_chats):
+        recent_context.append(
+            f"User: {chat.user_message} | Assistant: {chat.assistant_reply[:220]}"
+        )
+    if recent_context:
+        profile['recent_context'] = " || ".join(recent_context)
+        profile['previous_assistant_reply'] = recent_chats[0].assistant_reply
+
+    if selected_trip and not profile.get('destination'):
+        profile['destination'] = selected_trip.destination
+
+    if not message:
+        return jsonify({'ok': False, 'error': 'Please describe what kind of trip help you need.'}), 400
+
+    prompt = _build_trip_assistant_prompt(
+        user_name=getattr(current_user, 'name', 'Traveler'),
+        message=message,
+        profile=profile
+    )
+    ai_reply = call_llm_api(prompt)
+
+    if not ai_reply or ai_reply.startswith('AI unavailable') or ai_reply.startswith('AI error'):
+        ai_reply = _fallback_trip_reply(message, profile)
+        source = 'fallback'
+    else:
+        source = 'llm'
+
+    chat_turn = TripAssistantChat(
+        user_id=current_user.id,
+        trip_id=selected_trip.id if selected_trip else None,
+        language_code=language_code,
+        user_message=message,
+        assistant_reply=ai_reply,
+        profile_json=json.dumps(profile),
+        source=source
+    )
+    db.session.add(chat_turn)
+    db.session.commit()
+
+    if language_code and language_code != (current_user.preferred_language or 'en'):
+        current_user.preferred_language = language_code
+        db.session.commit()
+
+    return jsonify({'ok': True, 'reply': ai_reply, 'source': source, 'chat_id': chat_turn.id})
+
+
+@dash_bp.route('/api/trip_assistant/history', methods=['GET'])
+@login_required
+def trip_assistant_history():
+    """Returns recent assistant history for the current user."""
+    chats = (
+        TripAssistantChat.query
+        .filter_by(user_id=current_user.id)
+        .order_by(TripAssistantChat.created_at.desc())
+        .limit(30)
+        .all()
+    )
+
+    payload = []
+    for chat in reversed(chats):
+        payload.append({
+            'id': chat.id,
+            'trip_id': chat.trip_id,
+            'language_code': chat.language_code,
+            'user_message': chat.user_message,
+            'assistant_reply': chat.assistant_reply,
+            'source': chat.source,
+            'created_at': chat.created_at.isoformat()
+        })
+
+    return jsonify({'ok': True, 'history': payload})
+
+
+@dash_bp.route('/api/trip_assistant/save_itinerary', methods=['POST'])
+@login_required
+def trip_assistant_save_itinerary():
+    """Convert assistant output into itinerary items for a selected trip."""
+    data = request.get_json(silent=True) or {}
+    trip_id = data.get('trip_id')
+    assistant_reply = (data.get('assistant_reply') or '').strip()
+
+    if not trip_id:
+        return jsonify({'ok': False, 'error': 'Please select a trip first.'}), 400
+    if not assistant_reply:
+        return jsonify({'ok': False, 'error': 'No assistant plan found to import.'}), 400
+
+    trip = Trip.query.get(trip_id)
+    if not trip or trip.user_id != current_user.id:
+        return jsonify({'ok': False, 'error': 'Invalid trip selected.'}), 400
+
+    try:
+        entries = _extract_itinerary_entries(assistant_reply, trip)
+    except ValueError:
+        return jsonify({'ok': False, 'error': 'Trip dates are not valid for itinerary import.'}), 400
+
+    if not entries:
+        return jsonify({'ok': False, 'error': 'Could not detect day-wise activities. Please ask assistant for day-wise format.'}), 400
+
+    created_count = 0
+    for entry in entries:
+        new_item = ItineraryItem(
+            trip_id=trip.id,
+            date=entry['date'],
+            time=None,
+            description=entry['description']
+        )
+        db.session.add(new_item)
+        created_count += 1
+
+    db.session.commit()
+    return jsonify({
+        'ok': True,
+        'created_count': created_count,
+        'redirect_url': url_for('dashboard.itinerary_builder', trip_id=trip.id)
+    })
 
 
 @dash_bp.route('/itinerary_builder/<int:trip_id>', methods=['GET', 'POST'])
