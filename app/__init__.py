@@ -19,6 +19,7 @@ def create_app():
     app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'a_very_secret_key_for_dev')
     app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///travelbuddy.db')
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+    app.config['GROQ_API_KEY'] = os.getenv("GROQ_API_KEY")
     app.config['OPENROUTER_API_KEY'] = os.getenv("OPENROUTER_API_KEY")
     app.config['OPENWEATHER_API_KEY'] = os.getenv("OPENWEATHER_API_KEY") 
     app.config['UPLOAD_FOLDER'] = os.path.join(basedir, 'app', 'static', 'images', 'profiles')

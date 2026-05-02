@@ -1,224 +1,239 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Welcome to TravelBuddy</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <style>
-    body {
-      background: url("https://cdn.prod.website-files.com/62d1bc1a69ad7a7b3e9992b4/633b14e78bed662bf4336a1d_Viajando-con-diabetes_1.jpg") no-repeat center center fixed;
-      background-size: cover;
-      background-position:fixed;
-      font-family: 'Segoe UI', sans-serif;
-      margin: 0;
-      padding: 0;
-    }
+{% extends 'base.html' %}
+{% block title %}Welcome - TravelBuddy{% endblock %}
 
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: linear-gradient(to right, #008080, #00bfa5);
-      padding: 20px 40px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-    }
+{% block content %}
+<style>
+  .welcome-shell {
+    background:
+      radial-gradient(circle at 10% 10%, rgba(16, 185, 129, 0.16), transparent 35%),
+      radial-gradient(circle at 90% 0%, rgba(14, 116, 144, 0.16), transparent 30%),
+      linear-gradient(160deg, #f0fdfa, #eff6ff 55%, #fff7ed);
+    border-radius: 28px;
+    padding: 1.4rem;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+  }
 
-    .logo-title {
-      display: flex;
-      align-items: center;
-      gap: 15px;
-    }
+  .hero-card {
+    border: none;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #0e7490, #10b981);
+    color: white;
+    overflow: hidden;
+    position: relative;
+  }
 
-    .logo-title img {
-      height: 50px;
-    }
+  .hero-card::after {
+    content: '';
+    position: absolute;
+    right: -40px;
+    top: -30px;
+    width: 180px;
+    height: 180px;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+  }
 
-    .logo-title h1 {
-      margin: 0;
-      font-size: 1.9rem;
-      color: #ffffff;
-      font-weight: bold;
-    }
+  .hero-title {
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.15;
+    margin-bottom: 0.8rem;
+  }
 
-    .nav-links a {
-      text-decoration: none;
-      margin-left: 20px;
-      font-weight: 500;
-      color: #ffffff;
-    }
+  .hero-text {
+    color: rgba(255, 255, 255, 0.94);
+    max-width: 760px;
+    margin-bottom: 1rem;
+  }
 
-    .nav-links a:hover {
-      color: #d0f4f1;
-    }
+  .hero-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    margin-right: 6px;
+    margin-bottom: 8px;
+  }
 
-    .hero {
-      text-align: center;
-      padding: 100px 20px 60px;
-      margin: 50px auto;
-      border-radius: 20px;
-      max-width: 1000px;
-    }
+  .feature-card {
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    height: 100%;
+  }
 
-    .hero h2 {
-      font-size: 2.8rem;
-      font-weight: 700;
-      color: #0c0f11;
-    }
+  .feature-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    margin-bottom: 0.65rem;
+    color: white;
+    background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+  }
 
-    .hero p {
-      font-size: 1.2rem;
-      margin: 20px auto 30px;
-      max-width: 700px;
-      color: #faf3f3;
-    }
+  .feature-title {
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    color: #0f172a;
+  }
 
-    .btn-custom {
-      background-color: #00bcd4;
-      color: white;
-      border-radius: 12px;
-      padding: 12px 30px;
-      font-size: 1.1rem;
-      margin: 5px;
-      border: none;
-      transition: background-color 0.3s ease;
-    }
+  .feature-text {
+    color: #475569;
+    margin-bottom: 0;
+    font-size: 0.95rem;
+  }
 
-    .btn-custom:hover {
-      background-color: #007c91;
-    }
+  .timeline-card {
+    border: none;
+    border-radius: 18px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
 
-    .features, .about {
-      border: 2px solid #ffffff;
-      border-radius: 20px;
-      padding: 50px 30px;
-      max-width: 1100px;
-      margin: 50px auto;
-      text-align: center;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
-    }
+  .timeline-item {
+    border-left: 3px solid #14b8a6;
+    padding-left: 12px;
+    margin-bottom: 12px;
+  }
 
-    .features h3, .about h3 {
-      font-weight: bold;
-      color: #00796b;
-      margin-bottom: 40px;
-    }
+  .timeline-item h6 {
+    margin-bottom: 0.2rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
 
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 30px;
-    }
+  .timeline-item p {
+    margin-bottom: 0;
+    color: #475569;
+    font-size: 0.92rem;
+  }
 
-    .feature-item {
-      padding: 25px;
-      background: rgba(255, 255, 255, 0.85);
-      border-radius: 15px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
-      transition: transform 0.2s;
-    }
+  .cta-card {
+    border: none;
+    border-radius: 20px;
+    background: linear-gradient(120deg, #0f172a, #1d4ed8);
+    color: white;
+  }
+</style>
 
-    .feature-item:hover {
-      transform: translateY(-5px);
-    }
+<div class="welcome-shell">
+  <div class="card hero-card mb-4">
+    <div class="card-body p-4 p-md-5 position-relative">
+      <div class="hero-title">Welcome to smarter trip planning with TravelBuddy</div>
+      <p class="hero-text">
+        Build safe, personalized trips with AI support, nearby-place planning, budget insights, live chat assistance, and emergency tools in one platform.
+      </p>
 
-    .feature-item img {
-      width: 60px;
-      margin-bottom: 15px;
-    }
+      <div class="mb-3">
+        <span class="hero-pill"><i class="fas fa-robot"></i> Buddy AI Chat</span>
+        <span class="hero-pill"><i class="fas fa-map-marker-alt"></i> Location-aware suggestions</span>
+        <span class="hero-pill"><i class="fas fa-shield-alt"></i> SOS safety system</span>
+        <span class="hero-pill"><i class="fas fa-route"></i> Full-page AI planner</span>
+      </div>
 
-    .feature-item h5 {
-      font-weight: 600;
-      color: #f8f5f5;
-    }
-
-    .feature-item p {
-      color: #555;
-    }
-
-    .about p {
-      font-size: 1.1rem;
-      color: #f1eeee;
-      line-height: 1.7;
-      margin-bottom: 20px;
-    }
-
-    footer {
-      margin-top: 80px;
-      padding: 25px;
-      text-align: center;
-      background: linear-gradient(to right, #004d40, #00695c);
-      color: #ffffff;
-      font-size: 0.95rem;
-      box-shadow: 0 -3px 10px rgba(0,0,0,0.1);
-    }
-
-    @media (max-width: 768px) {
-      header {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .nav-links {
-        margin-top: 10px;
-      }
-    }
-  </style>
-</head>
-<body>
-
-<header>
-  <div class="logo-title">
-    <img src="https://cdn-icons-png.flaticon.com/512/201/201623.png" alt="Logo">
-    <h1>TravelBuddy</h1>
-  </div>
-  <div class="nav-links">
-    <a href="/login">Login</a>
-    <a href="/register">Register</a>
-  </div>
-</header>
-
-<div class="hero">
-  <h2>Plan Your Perfect Trip with TravelBuddy</h2>
-  <p>Your personal travel planner – explore destinations, create itineraries, estimate budgets, pack smart, and travel worry-free.</p>
-  <a href="/register" class="btn btn-custom">Get Started</a>
-  <a href="/login" class="btn btn-custom">Login</a>
-</div>
-
-<div class="features">
-  <h3>Why TravelBuddy?</h3>
-  <div class="feature-grid">
-    <div class="feature-item">
-      <img src="https://cdn-icons-png.flaticon.com/512/854/854878.png" alt="Itinerary">
-      <h5>Smart Itinerary Builder</h5>
-      <p>Create a detailed day-by-day plan for your entire journey with ease.</p>
-    </div>
-    <div class="feature-item">
-      <img src="https://cdn-icons-png.flaticon.com/512/2906/2906278.png" alt="Packing List">
-      <h5>AI-Powered Packing List</h5>
-      <p>Get personalized packing lists based on destination, weather, and duration.</p>
-    </div>
-    <div class="feature-item">
-      <img src="https://cdn-icons-png.flaticon.com/512/1077/1077012.png" alt="Budgeting">
-      <h5>Budget Estimator</h5>
-      <p>Estimate and track your expenses: travel, stay, meals, activities, and more.</p>
-    </div>
-    <div class="feature-item">
-      <img src="https://cdn-icons-png.flaticon.com/512/1160/1160358.png" alt="Documents">
-      <h5>Travel Document Storage</h5>
-      <p>Securely upload and store passports, tickets, and hotel bookings.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('auth.register') }}" class="btn btn-light text-dark fw-semibold px-4">Start Planning</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light px-4">Login</a>
+      </div>
     </div>
   </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="feature-icon"><i class="fas fa-comments"></i></div>
+          <h6 class="feature-title">Friendly Buddy Chat</h6>
+          <p class="feature-text">Get short, clear replies for quick planning, with context-aware conversation.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="feature-icon"><i class="fas fa-compass"></i></div>
+          <h6 class="feature-title">AI Trip Planner Page</h6>
+          <p class="feature-text">Use interests and travel style to generate personalized plans in a dedicated planner screen.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="feature-icon"><i class="fas fa-location-crosshairs"></i></div>
+          <h6 class="feature-title">Nearby Place Guidance</h6>
+          <p class="feature-text">Share location to prioritize nearby attractions, short travel time, and practical suggestions.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+      <div class="card feature-card">
+        <div class="card-body">
+          <div class="feature-icon"><i class="fas fa-exclamation-triangle"></i></div>
+          <h6 class="feature-title">Safety-first Travel</h6>
+          <p class="feature-text">SOS alerts, safety map, and emergency contact features help you travel with confidence.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-7">
+      <div class="card timeline-card h-100">
+        <div class="card-body p-4">
+          <h5 class="mb-3 fw-bold text-dark">How the new TravelBuddy flow works</h5>
+
+          <div class="timeline-item">
+            <h6>1. Set your travel style</h6>
+            <p>Choose interests, pace, budget level, and companion type.</p>
+          </div>
+          <div class="timeline-item">
+            <h6>2. Share location (optional)</h6>
+            <p>Planner uses your location to suggest nearby and realistic options.</p>
+          </div>
+          <div class="timeline-item">
+            <h6>3. Generate plan with AI</h6>
+            <p>Get simple day-wise plans, budget-friendly options, and safety-aware advice.</p>
+          </div>
+          <div class="timeline-item mb-0">
+            <h6>4. Execute and stay safe</h6>
+            <p>Use packing list, budget estimator, trip notes, and SOS support during travel.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card cta-card h-100">
+        <div class="card-body p-4 d-flex flex-column justify-content-between">
+          <div>
+            <h5 class="fw-bold mb-2">New features now live</h5>
+            <p class="mb-3 text-white-50">
+              Better UI, better AI conversation quality, and better personalization for planning.
+            </p>
+            <ul class="list-unstyled small mb-0">
+              <li class="mb-2"><i class="fas fa-check me-2"></i>Resizable Buddy chat window</li>
+              <li class="mb-2"><i class="fas fa-check me-2"></i>Short and simple AI replies</li>
+              <li class="mb-2"><i class="fas fa-check me-2"></i>Full-page AI Trip Planner</li>
+              <li class="mb-2"><i class="fas fa-check me-2"></i>Location-enabled nearby planning</li>
+              <li><i class="fas fa-check me-2"></i>Integrated safety feature visibility</li>
+            </ul>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <a href="{{ url_for('auth.register') }}" class="btn btn-light text-dark fw-semibold">Create Account</a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light">Sign In</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-
-<div class="about">
-  <h3>About TravelBuddy</h3>
-  <p>TravelBuddy is designed for travelers who want to simplify their journey from start to finish. Whether you’re a solo adventurer, a couple on a romantic getaway, or a family exploring the world, TravelBuddy helps you stay organized and stress-free.</p>
-  <p>Our mission is to make travel planning simple, smart, and intuitive — powered by automation and backed by your own creativity.</p>
-  <p>From choosing where to go, to what to carry, and how to stay within budget, TravelBuddy has got your back.</p>
-</div>
-
-<footer>
-  <p>&copy; 2025 TravelBuddy. All rights reserved. Built with ❤️ for modern travelers.</p>
-</footer>
-
-</body>
-</html>
+{% endblock %}

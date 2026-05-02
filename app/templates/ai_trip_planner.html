@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+{% block title %}AI Trip Planner - TravelBuddy{% endblock %}
+
+{% block content %}
+<style>
+    :root {
+        --planner-sea: #0e7490;
+        --planner-mint: #10b981;
+        --planner-sand: #f59e0b;
+        --planner-ink: #1f2937;
+        --planner-soft: #f0fdfa;
+    }
+
+    .planner-shell {
+        background: linear-gradient(140deg, #ecfeff 0%, #fffbeb 100%);
+        border: 1px solid rgba(14, 116, 144, 0.12);
+        border-radius: 24px;
+        padding: 1rem;
+    }
+
+    .planner-card {
+        border: none;
+        border-radius: 18px;
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.08);
+    }
+
+    .planner-side-header {
+        color: var(--planner-ink);
+        font-weight: 700;
+    }
+
+    .interest-chip {
+        border-radius: 999px;
+        border: 1px solid rgba(14, 116, 144, 0.3);
+        color: var(--planner-sea);
+        background: white;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .interest-chip.active {
+        background: linear-gradient(90deg, var(--planner-sea), var(--planner-mint));
+        color: white;
+        border-color: transparent;
+    }
+
+    .planner-chat-header {
+        background: linear-gradient(135deg, var(--planner-sea), var(--planner-mint));
+        border-radius: 16px;
+        padding: 0.9rem 1rem;
+        color: white;
+    }
+
+    .planner-location-box {
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 999px;
+        padding: 0.32rem 0.7rem;
+        font-size: 0.78rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 62%;
+    }
+
+    .planner-geo-btn {
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+        color: white;
+        font-size: 0.8rem;
+        padding: 0.35rem 0.8rem;
+    }
+
+    .planner-chat-box {
+        min-height: 60vh;
+        max-height: 60vh;
+        overflow-y: auto;
+        background:
+            radial-gradient(circle at top left, rgba(16, 185, 129, 0.1), transparent 30%),
+            radial-gradient(circle at bottom right, rgba(14, 116, 144, 0.09), transparent 25%),
+            #ffffff;
+    }
+
+    .planner-bubble {
+        max-width: 84%;
+        padding: 0.68rem 0.88rem;
+        border-radius: 14px;
+        white-space: pre-wrap;
+        font-size: 0.95rem;
+        line-height: 1.42;
+    }
+
+    .planner-bubble.user {
+        background: linear-gradient(135deg, var(--planner-sea), var(--planner-mint));
+        color: white;
+    }
+
+    .planner-bubble.assistant {
+        border: 1px solid rgba(14, 116, 144, 0.2);
+        background: var(--planner-soft);
+        color: var(--planner-ink);
+    }
+
+    .planner-input {
+        border-radius: 12px;
+        border: 1px solid #cbd5e1;
+    }
+
+    .planner-send {
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--planner-sea), var(--planner-sand));
+        border: none;
+    }
+
+    @media (max-width: 991px) {
+        .planner-chat-box {
+            min-height: 48vh;
+            max-height: 48vh;
+        }
+
+        .planner-location-box {
+            max-width: 100%;
+        }
+    }
+</style>
+
+<div class="container py-3">
+    <div class="planner-shell">
+        <div class="row g-3">
+            <div class="col-lg-4">
+                <div class="card planner-card h-100">
+                    <div class="card-body">
+                        <h5 class="planner-side-header mb-2"><i class="fas fa-sliders-h me-2" style="color: var(--planner-sea);"></i>Your Travel DNA</h5>
+                        <p class="text-muted small mb-3">Set preferences to get better suggestions based on your interests and personality.</p>
+
+                        <div class="mb-3">
+                            <label class="form-label">Interests</label>
+                            <div class="d-flex flex-wrap gap-2" id="interestChips">
+                                <button type="button" class="btn btn-sm interest-chip" data-value="nature">Nature</button>
+                                <button type="button" class="btn btn-sm interest-chip" data-value="adventure">Adventure</button>
+                                <button type="button" class="btn btn-sm interest-chip" data-value="culture">Culture</button>
+                                <button type="button" class="btn btn-sm interest-chip" data-value="food">Food</button>
+                                <button type="button" class="btn btn-sm interest-chip" data-value="beach">Beach</button>
+                                <button type="button" class="btn btn-sm interest-chip" data-value="wildlife">Wildlife</button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="travelStyle" class="form-label">Personality / Travel Style</label>
+                            <select id="travelStyle" class="form-select">
+                                <option value="">Choose style</option>
+                                <option value="relaxed">Relaxed</option>
+                                <option value="explorer">Curious Explorer</option>
+                                <option value="adventurous">Adventurous</option>
+                                <option value="luxury">Comfort and Luxury</option>
+                                <option value="spiritual">Spiritual / Slow travel</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="pace" class="form-label">Trip Pace</label>
+                            <select id="pace" class="form-select">
+                                <option value="">Choose pace</option>
+                                <option value="slow">Slow</option>
+                                <option value="balanced">Balanced</option>
+                                <option value="fast">Fast packed plan</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="budgetLevel" class="form-label">Budget Level</label>
+                            <select id="budgetLevel" class="form-select">
+                                <option value="">Choose budget</option>
+                                <option value="budget">Budget</option>
+                                <option value="mid-range">Mid-range</option>
+                                <option value="premium">Premium</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="companion" class="form-label">Traveling With</label>
+                            <select id="companion" class="form-select">
+                                <option value="">Choose option</option>
+                                <option value="solo">Solo</option>
+                                <option value="partner">Partner</option>
+                                <option value="friends">Friends</option>
+                                <option value="family">Family</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card planner-card h-100">
+                    <div class="card-body d-flex flex-column" style="min-height: 70vh;">
+                        <div class="planner-chat-header d-flex align-items-center justify-content-between gap-2 mb-3">
+                            <div>
+                                <h5 class="mb-1"><i class="fas fa-robot me-2"></i>AI Trip Planner</h5>
+                                <p class="small mb-0">Simple, short plans customized for your travel style.</p>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                                <div class="planner-location-box" id="plannerLocationStatus">Location not shared</div>
+                                <button id="plannerLocationBtn" class="planner-geo-btn" type="button">
+                                    <i class="fas fa-location-arrow me-1"></i>Use location
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="plannerMessages" class="planner-chat-box flex-grow-1 border rounded-3 p-3"></div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            <textarea id="plannerInput" class="form-control planner-input" rows="2" placeholder="Example: Plan a 3-day nearby nature trip with medium budget and calm vibe."></textarea>
+                            <button id="plannerSend" class="btn btn-primary planner-send px-4" type="button"><i class="fas fa-paper-plane"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const messages = document.getElementById('plannerMessages');
+    const input = document.getElementById('plannerInput');
+    const send = document.getElementById('plannerSend');
+    const chips = document.querySelectorAll('.interest-chip');
+    const locationBtn = document.getElementById('plannerLocationBtn');
+    const locationStatus = document.getElementById('plannerLocationStatus');
+
+    let chatHistory = [];
+    let interests = [];
+    let locationContext = { latitude: null, longitude: null, label: '' };
+
+    function render(role, text) {
+        const row = document.createElement('div');
+        row.className = 'mb-2 d-flex ' + (role === 'user' ? 'justify-content-end' : 'justify-content-start');
+
+        const bubble = document.createElement('div');
+        bubble.className = 'planner-bubble ' + role;
+        bubble.textContent = text;
+
+        row.appendChild(bubble);
+        messages.appendChild(row);
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    function selectedPreferences() {
+        return {
+            interests,
+            travel_style: document.getElementById('travelStyle').value,
+            pace: document.getElementById('pace').value,
+            budget_level: document.getElementById('budgetLevel').value,
+            companion: document.getElementById('companion').value
+        };
+    }
+
+    async function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        render('user', text);
+        chatHistory.push({ role: 'user', content: text });
+        input.value = '';
+        send.disabled = true;
+
+        try {
+            const response = await fetch("{{ url_for('dashboard.ai_trip_planner_api') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: text,
+                    chat_history: chatHistory,
+                    preferences: selectedPreferences(),
+                    location_context: locationContext,
+                    current_time_label: new Date().toLocaleString()
+                })
+            });
+
+            const data = await response.json();
+            if (!response.ok || !data.ok) {
+                throw new Error(data.error || 'Unable to get planner reply right now.');
+            }
+
+            render('assistant', data.reply);
+            chatHistory.push({ role: 'assistant', content: data.reply });
+        } catch (err) {
+            const fallback = 'Unable to reply right now. Please try once again.';
+            render('assistant', fallback);
+            chatHistory.push({ role: 'assistant', content: fallback });
+        } finally {
+            send.disabled = false;
+        }
+    }
+
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            const value = chip.dataset.value;
+            const active = chip.classList.toggle('active');
+
+            if (active && !interests.includes(value)) interests.push(value);
+            if (!active) interests = interests.filter(i => i !== value);
+        });
+    });
+
+    function updateLocationStatus(text) {
+        if (!locationStatus) return;
+        locationStatus.textContent = text;
+    }
+
+    if (locationBtn && navigator.geolocation) {
+        locationBtn.addEventListener('click', function () {
+            updateLocationStatus('Fetching location...');
+            navigator.geolocation.getCurrentPosition(function (position) {
+                locationContext.latitude = Number(position.coords.latitude.toFixed(5));
+                locationContext.longitude = Number(position.coords.longitude.toFixed(5));
+                locationContext.label = '';
+                updateLocationStatus('Location shared: lat ' + locationContext.latitude + ', lng ' + locationContext.longitude);
+            }, function () {
+                updateLocationStatus('Location permission not granted');
+            }, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 60000
+            });
+        });
+    } else if (locationBtn) {
+        locationBtn.disabled = true;
+        updateLocationStatus('Location unavailable in this browser');
+    }
+
+    send.addEventListener('click', sendMessage);
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage();
+        }
+    });
+
+    render('assistant', 'Hi, I can create short personalized plans. Share your destination or mood and I will suggest nearby-friendly options too.');
+})();
+</script>
+{% endblock %}

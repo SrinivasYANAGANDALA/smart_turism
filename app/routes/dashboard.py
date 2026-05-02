@@ -1,7 +1,9 @@
 from flask import Blueprint, render_template, flash, redirect, url_for, request, current_app
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
+from flask import jsonify
 import os
+import requests
 from app.extensions import db
 from datetime import datetime
 from app.utils import call_llm_api
@@ -291,6 +293,224 @@ def delete_packing_item(item_id):
     db.session.commit()
     flash(f'"{item_display_name}" removed from packing list!', 'success')
     return redirect(url_for('dashboard.packing_list', trip_id=item.trip_id)) # Redirect back to the correct trip's list
+
+
+def _build_mini_assistant_prompt(message, chat_history, location_summary='', current_time_label=''):
+    """Build a short, humanized prompt for the floating AI assistant."""
+    history_text = "\n".join(
+        f"{item.get('role', 'user').title()}: {item.get('content', '')}"
+        for item in chat_history[-6:]
+    )
+
+    return (
+        "You are TravelBuddy, a warm and friendly trip-planning chat companion inside a travel app. "
+        "Talk like a helpful human friend and keep the conversation natural. "
+        "Your goal is to guide users step-by-step to plan a trip with destination ideas, budget tips, safety, packing, and mini itineraries. "
+        "Always respond to the latest user message directly and use recent context so replies feel connected, not generic. "
+        "Do not repeat the same opening line or same wording across turns. "
+        "If needed, ask one short follow-up question to keep the planning conversation moving. "
+        "Keep replies concise and practical. Use simple words and short sentences. "
+        "Reply in 2-4 short lines and keep it under 70 words. "
+        "Use bullets only when they improve clarity.\n\n"
+        f"Recent chat context:\n{history_text or 'none'}\n\n"
+        f"Current time: {current_time_label or 'not shared'}\n"
+        f"Current location: {location_summary or 'not shared'}\n\n"
+        f"User message: {message}\n\n"
+        "If the current location is shared, prioritize nearby places, local calm spots, short travel times, and budget-friendly suggestions that fit the user's taste. "
+        "Reply naturally and directly."
+    )
+
+
+def _shorten_reply(text, max_words=70):
+    """Keep AI replies short and easy to read."""
+    if not text:
+        return text
+
+    words = text.split()
+    if len(words) <= max_words:
+        return text.strip()
+
+    short_text = " ".join(words[:max_words]).rstrip(" ,.;")
+    return short_text + "..."
+
+
+def _friendly_trip_fallback(message, chat_history):
+    """Return a friendly fallback that still varies by user message."""
+    msg = (message or '').lower()
+    if any(word in msg for word in ['itinerary', 'plan', 'trip']):
+        return (
+            "Awesome, let us plan this together. "
+            "Tell me your destination, number of days, and budget, and I will build a simple day-wise plan."
+        )
+    if any(word in msg for word in ['budget', 'cost', 'cheap', 'affordable']):
+        return (
+            "Great question. Share your total budget and trip duration, "
+            "and I will split it into stay, travel, food, and activities."
+        )
+    if any(word in msg for word in ['packing', 'pack', 'checklist']):
+        return (
+            "Sure, I can help with packing. "
+            "Tell me destination weather and trip length, and I will make a smart checklist."
+        )
+
+    # Use last assistant turn to avoid sending exactly the same fallback twice in a row.
+    last_assistant = ''
+    for item in reversed(chat_history):
+        if item.get('role') == 'assistant':
+            last_assistant = item.get('content', '')
+            break
+
+    option_a = "I am here to help you plan a great trip. What destination are you thinking about first?"
+    option_b = "Let us build your trip step by step. Start with destination, dates, and budget."
+    return option_b if last_assistant.strip() == option_a else option_a
+
+
+def _reverse_geocode_location(latitude, longitude):
+    """Resolve coordinates to a human-readable place using OpenStreetMap Nominatim."""
+    try:
+        response = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={
+                'format': 'jsonv2',
+                'lat': latitude,
+                'lon': longitude,
+                'zoom': 10,
+                'addressdetails': 1,
+            },
+            headers={'User-Agent': 'TravelBuddy/1.0'},
+            timeout=8,
+        )
+        response.raise_for_status()
+        data = response.json()
+        address = data.get('address', {})
+        for key in ('city', 'town', 'village', 'municipality', 'county', 'state'):
+            if address.get(key):
+                return address[key]
+        return data.get('display_name')
+    except Exception:
+        return None
+
+
+@dash_bp.route('/api/mini_assistant', methods=['POST'])
+@login_required
+def mini_assistant():
+    """Return a quick humanized AI response for the floating assistant widget."""
+    data = request.get_json(silent=True) or {}
+    message = (data.get('message') or '').strip()
+    chat_history = data.get('chat_history') or []
+    location_context = data.get('location_context') or {}
+    current_time_label = data.get('current_time_label') or datetime.now().strftime('%Y-%m-%d %I:%M %p')
+
+    if not message:
+        return jsonify({'ok': False, 'error': 'Please type a question first.'}), 400
+
+    location_label = location_context.get('label')
+    latitude = location_context.get('latitude')
+    longitude = location_context.get('longitude')
+    if not location_label and latitude is not None and longitude is not None:
+        location_label = _reverse_geocode_location(latitude, longitude)
+
+    if latitude is not None and longitude is not None:
+        location_summary = f"{location_label or 'Unknown area'} (lat: {latitude}, lng: {longitude})"
+    else:
+        location_summary = 'Not shared'
+
+    prompt = _build_mini_assistant_prompt(
+        message,
+        chat_history,
+        location_summary=location_summary,
+        current_time_label=current_time_label,
+    )
+    reply = call_llm_api(prompt)
+
+    if not reply or reply.startswith('AI unavailable') or reply.startswith('AI error'):
+        reply = _friendly_trip_fallback(message, chat_history)
+
+    reply = _shorten_reply(reply, max_words=70)
+
+    return jsonify({'ok': True, 'reply': reply})
+
+
+def _build_full_planner_prompt(message, chat_history, profile_summary, location_summary, current_time_label):
+    """Prompt for full-page AI planner personalized by user style and interests."""
+    history_text = "\n".join(
+        f"{item.get('role', 'user').title()}: {item.get('content', '')}"
+        for item in chat_history[-8:]
+    )
+
+    return (
+        "You are TravelBuddy Pro Planner, a friendly travel planning assistant. "
+        "Plan trips based on user interests, personality/travel style, and practical constraints. "
+        "Keep replies simple and short, but useful. "
+        "Use a conversational tone and avoid repeating the same sentence pattern. "
+        "When details are missing, ask one focused follow-up question. "
+        "For planning requests, include a compact day-wise suggestion, budget-friendly options, and one safety tip. "
+        "Reply in plain language, maximum 90 words, and avoid long paragraphs.\n\n"
+        f"User profile and preferences:\n{profile_summary}\n\n"
+        f"Recent chat context:\n{history_text or 'none'}\n\n"
+        f"Current time: {current_time_label or 'not shared'}\n"
+        f"Current location: {location_summary or 'not shared'}\n\n"
+        f"User message: {message}"
+    )
+
+
+@dash_bp.route('/ai_trip_planner')
+@login_required
+def ai_trip_planner():
+    """Full page AI planner for personalized trip planning."""
+    user_trips = Trip.query.filter_by(user_id=current_user.id).all()
+    return render_template('ai_trip_planner.html', user_trips=user_trips)
+
+
+@dash_bp.route('/api/ai_trip_planner', methods=['POST'])
+@login_required
+def ai_trip_planner_api():
+    """AI endpoint for full-page personalized trip planning chat."""
+    data = request.get_json(silent=True) or {}
+    message = (data.get('message') or '').strip()
+    chat_history = data.get('chat_history') or []
+    location_context = data.get('location_context') or {}
+    preferences = data.get('preferences') or {}
+    current_time_label = data.get('current_time_label') or datetime.now().strftime('%Y-%m-%d %I:%M %p')
+
+    if not message:
+        return jsonify({'ok': False, 'error': 'Please type your trip question.'}), 400
+
+    location_label = location_context.get('label')
+    latitude = location_context.get('latitude')
+    longitude = location_context.get('longitude')
+    if not location_label and latitude is not None and longitude is not None:
+        location_label = _reverse_geocode_location(latitude, longitude)
+
+    if latitude is not None and longitude is not None:
+        location_summary = f"{location_label or 'Unknown area'} (lat: {latitude}, lng: {longitude})"
+    else:
+        location_summary = 'Not shared'
+
+    interests = preferences.get('interests') or []
+    profile_summary = (
+        f"Name: {current_user.name}. "
+        f"Travel interests: {', '.join(interests) if interests else 'not shared'}. "
+        f"Travel style/personality: {preferences.get('travel_style') or 'not shared'}. "
+        f"Trip pace: {preferences.get('pace') or 'not shared'}. "
+        f"Budget level: {preferences.get('budget_level') or 'not shared'}. "
+        f"Companion type: {preferences.get('companion') or 'not shared'}."
+    )
+
+    prompt = _build_full_planner_prompt(
+        message,
+        chat_history,
+        profile_summary,
+        location_summary,
+        current_time_label,
+    )
+    reply = call_llm_api(prompt)
+
+    if not reply or reply.startswith('AI unavailable') or reply.startswith('AI error'):
+        reply = _friendly_trip_fallback(message, chat_history)
+
+    reply = _shorten_reply(reply, max_words=90)
+    return jsonify({'ok': True, 'reply': reply})
 
 
 @dash_bp.route('/budget_estimator', methods=['GET', 'POST'])
